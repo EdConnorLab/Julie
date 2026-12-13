@@ -8,7 +8,7 @@ Publication figure: pseudo-population neural RDMs for ER and AMG, side by side.
 - Rows/columns are ordered by familiarity gradient: Home > Neighbor > Unfamiliar
   (within a category: by GROUP_ORDER, then by monkey ID).
 - No monkey IDs are shown in the figure; axes are labelled by familiarity only.
-- Diagonal (self-dissimilarity = 0) is masked so it does not set the colour floor.
+- Diagonal (self-dissimilarity = 0) is masked (black) so it does not set the colour floor.
   Each panel's colour range = that region's off-diagonal min..max (no clipping).
 - Each region has its own colour scale.
 
@@ -72,8 +72,8 @@ FAMILIARITY_COLORS = {'Home': '#252525', 'Neighbor': '#737373', 'Unfamiliar': '#
 # Figure
 FIG_WIDTH_MM = 180                      # double column
 FIG_HEIGHT_MM = 68
-HEATMAP_CMAP = 'viridis'
-DIAGONAL_COLOR = 'white'
+HEATMAP_CMAP = 'viridis'                # compare options with preview_colormaps.py
+DIAGONAL_COLOR = 'black'
 SEPARATOR_COLOR = 'white'
 FONT_SIZE = 7
 TITLE_SIZE = 8
@@ -269,14 +269,14 @@ def _setup_style():
     return family
 
 
-def draw_rdm_panel(fig, ax, rdm_s, cats_s, title, subtitle, panel_letter):
+def draw_rdm_panel(fig, ax, rdm_s, cats_s, title, subtitle, panel_letter, cmap_name=None):
     """Heatmap with masked diagonal, familiarity side bars, own colourbar."""
     n = rdm_s.shape[0]
     iu = np.triu_indices(n, 1)
     vmin, vmax = float(np.nanmin(rdm_s[iu])), float(np.nanmax(rdm_s[iu]))
 
     masked = np.ma.masked_array(rdm_s, mask=np.eye(n, dtype=bool))
-    cmap = plt.get_cmap(HEATMAP_CMAP).copy()
+    cmap = plt.get_cmap(cmap_name or HEATMAP_CMAP).copy()
     cmap.set_bad(DIAGONAL_COLOR)
 
     im = ax.imshow(masked, cmap=cmap, vmin=vmin, vmax=vmax,
@@ -333,7 +333,7 @@ def draw_rdm_panel(fig, ax, rdm_s, cats_s, title, subtitle, panel_letter):
     return vmin, vmax
 
 
-def make_figure(panels):
+def make_figure(panels, cmap_name=None):
     """panels: list of dicts with keys rdm_s, cats_s, title, subtitle."""
     family = _setup_style()
     mm = 1 / 25.4
@@ -342,21 +342,16 @@ def make_figure(panels):
     limits = []
     for ax, p, letter in zip(axes, panels, 'abcdefgh'):
         limits.append(draw_rdm_panel(fig, ax, p['rdm_s'], p['cats_s'],
-                                     p['title'], p['subtitle'], letter))
+                                     p['title'], p['subtitle'], letter, cmap_name))
     fig.subplots_adjust(left=0.10, right=0.93, bottom=0.10, top=0.88, wspace=0.55)
     return fig, limits, family
 
 
 # ──────────────────────────────────────────────────────────
-# Main
+# Data -> sorted panels
 # ──────────────────────────────────────────────────────────
-def main():
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-    print(f"matplotlib {matplotlib.__version__} | numpy {np.__version__} | pandas {pd.__version__}")
-    print(f"Settings: window={WIN_TAG}  " + "  ".join(
-        f"{k}={v}" for k, v in PIPELINE_KWARGS.items() if k not in ('window', 'save_plots')))
-    print(f"Familiarity map: {FAMILIARITY_OF_GROUP}")
-
+def prepare_panels(write_csv=False):
+    """Load/compute each region's RDM and sort it Home > Neighbor > Unfamiliar."""
     panels, sorted_data = [], {}
     for region in REGIONS:
         d = load_or_compute(region)
@@ -372,24 +367,51 @@ def main():
             print(f"[{region}] WARNING: RDM is not symmetric")
         sorted_data[region] = (d, ids_s, groups_s, cats_s, rdm_s)
 
-        pd.DataFrame(rdm_s, index=ids_s, columns=ids_s).to_csv(
-            os.path.join(OUTPUT_DIR, f"rdm_{region}_{WIN_TAG}_sorted.csv"))
+        if write_csv:
+            os.makedirs(OUTPUT_DIR, exist_ok=True)
+            pd.DataFrame(rdm_s, index=ids_s, columns=ids_s).to_csv(
+                os.path.join(OUTPUT_DIR, f"rdm_{region}_{WIN_TAG}_sorted.csv"))
 
-        n_id = len(ids_s)
         panels.append(dict(
             rdm_s=rdm_s, cats_s=cats_s, title=REGION_TITLES.get(region, region),
-            subtitle=f"{d['n_neurons']} neurons, {n_id} identities"))
+            subtitle=f"{d['n_neurons']} neurons, {len(ids_s)} identities"))
+    return panels, sorted_data
 
+
+def check_same_order(sorted_data):
+    """True if every region shows the same identities in the same row/column order."""
+    orders = {r: sorted_data[r][1] for r in REGIONS}
+    ref = orders[REGIONS[0]]
+    same = all(o == ref for o in orders.values())
+    print(f"\nRow/column order identical across {', '.join(REGIONS)}: {same}")
+    if not same:
+        for r in REGIONS[1:]:
+            a, b = set(ref), set(orders[r])
+            print(f"  WARNING: cell (i, j) is NOT the same monkey pair in {REGIONS[0]} and {r}")
+            print(f"  Identities only in {REGIONS[0]}: {sorted(a - b) or 'none'}")
+            print(f"  Identities only in {r}: {sorted(b - a) or 'none'}")
+    return same
+
+
+# ──────────────────────────────────────────────────────────
+# Main
+# ──────────────────────────────────────────────────────────
+def main():
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    print(f"matplotlib {matplotlib.__version__} | numpy {np.__version__} | pandas {pd.__version__}")
+    print(f"Settings: window={WIN_TAG}  " + "  ".join(
+        f"{k}={v}" for k, v in PIPELINE_KWARGS.items() if k not in ('window', 'save_plots')))
+    print(f"Familiarity map: {FAMILIARITY_OF_GROUP}")
+    print(f"Colormap: {HEATMAP_CMAP}  |  diagonal: {DIAGONAL_COLOR}")
+
+    panels, sorted_data = prepare_panels(write_csv=True)
     fig, limits, family = make_figure(panels)
 
     for region, (vmin, vmax) in zip(REGIONS, limits):
         d, ids_s, groups_s, cats_s, rdm_s = sorted_data[region]
         print_region_report(region, d, ids_s, groups_s, cats_s, rdm_s, vmin, vmax)
 
-    a, b = (set(sorted_data[r][1]) for r in REGIONS[:2]) if len(REGIONS) >= 2 else (set(), set())
-    if len(REGIONS) >= 2:
-        print(f"\nIdentities only in {REGIONS[0]}: {sorted(a - b) or 'none'}")
-        print(f"Identities only in {REGIONS[1]}: {sorted(b - a) or 'none'}")
+    check_same_order(sorted_data)
 
     base = os.path.join(OUTPUT_DIR, f"rdm_{'_'.join(REGIONS)}_{WIN_TAG}")
     fig.savefig(base + '.pdf')
