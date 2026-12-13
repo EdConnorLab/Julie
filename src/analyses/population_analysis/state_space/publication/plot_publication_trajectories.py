@@ -207,6 +207,19 @@ def print_report(region, d):
         print(f"  {g:<16s}{LABEL_OF_GROUP.get(g, g):<14s}{d['id_counts'][i]:>11d}"
               f"{d['trial_counts'][i]:>8d}{r2:>14.3f}{r6:>14.3f}")
     print("  (|PC|: mean distance from the across-group mean over time; descriptive only)")
+    # Rotation/sign-invariant summary: does not depend on how PCA orients the axes,
+    # so it can be compared across spike sorts. Mean over time of the Euclidean distance
+    # between two group trajectories in PC1-6; 'rel' = divided by the largest pair.
+    labs = [LABEL_OF_GROUP.get(g, g) for g in d['groups']]
+    T = np.asarray(d['trajs'])
+    D = np.array([[np.linalg.norm(T[i] - T[j], axis=1).mean() for j in range(len(T))]
+                  for i in range(len(T))])
+    dmax = D.max()
+    print("  Between-group distance, PC1-6, mean over time (abs | rel to largest pair):")
+    print("    " + " " * 14 + "".join(f"{l:>16s}" for l in labs))
+    for i, l in enumerate(labs):
+        print(f"    {l:<14s}" + "".join(f"{D[i, j]:>8.3f} | {D[i, j] / dmax:4.2f}" if i != j
+                                         else f"{'-':>16s}" for j in range(len(labs))))
     print("  Start / end position in PC1-PC2 (compare with older figures):")
     for i, g in enumerate(d['groups']):
         tr = d['trajs'][i]
