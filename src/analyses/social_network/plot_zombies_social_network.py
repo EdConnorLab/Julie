@@ -63,7 +63,7 @@ MONKEY_INFO = SOCIAL_DATA_DIR / 'monkeyinfo.csv'
 GROUP = 'Zombies'
 
 WEIGHTING = 'count'          # 'count' | 'rate'
-TOP_FRACTION = 0.25          # draw the strongest 25% of pairs in each panel
+TOP_FRACTION = 0.50          # draw the strongest 50% of pairs in each panel
 
 PSEUDONYM = {
     '7124': 'Z0',    # alpha male
