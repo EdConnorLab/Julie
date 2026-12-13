@@ -46,7 +46,8 @@ PIPELINE_KWARGS = dict(
     min_epoch_duration=1.0,
     min_reps_per_monkey=7,
     neural_metric='correlation',        # 1 - Pearson r
-    normalization='soft',
+    normalization='soft',               # each neuron / (range across identities + const)
+    soft_normalize_const=5.0,           # spikes/s (same as RSAConfig default)
     exclude_groups=[],                  # all groups, incl. Stranger Things
     exclude_identities=[],
     model_factors=[],                   # no model RSA needed for this figure
@@ -72,9 +73,9 @@ FAMILIARITY_COLORS = {'Home': '#252525', 'Neighbor': '#737373', 'Unfamiliar': '#
 # Figure
 FIG_WIDTH_MM = 180                      # double column
 FIG_HEIGHT_MM = 68
-HEATMAP_CMAP = 'viridis'                # compare options with preview_colormaps.py
+HEATMAP_CMAP = 'RdYlBu_r'               # blue = similar, red = dissimilar; compare options with preview_colormaps.py
 DIAGONAL_COLOR = 'black'
-SEPARATOR_COLOR = 'white'
+SEPARATOR_COLOR = 'black'             # block lines; white is low-contrast on RdYlBu's pale middle
 FONT_SIZE = 7
 TITLE_SIZE = 8
 PANEL_LETTER_SIZE = 10
