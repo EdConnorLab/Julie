@@ -73,7 +73,9 @@ FAMILIARITY_COLORS = {'Home': '#252525', 'Neighbor': '#737373', 'Unfamiliar': '#
 # Figure
 FIG_WIDTH_MM = 180                      # double column
 FIG_HEIGHT_MM = 68
-HEATMAP_CMAP = 'RdYlBu_r'               # blue = similar, red = dissimilar; compare options with preview_colormaps.py
+HEATMAP_CMAP = 'YlGnBu'                 # light = similar, dark = dissimilar; compare options with preview_colormaps.py
+CMAP_RANGE = (0.0, 0.85)                # fraction of the colormap used; drops YlGnBu's near-black end so it
+                                        # stays distinct from the black diagonal. (0, 1) = full colormap
 DIAGONAL_COLOR = 'black'
 SEPARATOR_COLOR = 'black'             # block lines; white is low-contrast on RdYlBu's pale middle
 FONT_SIZE = 7
@@ -277,7 +279,9 @@ def draw_rdm_panel(fig, ax, rdm_s, cats_s, title, subtitle, panel_letter, cmap_n
     vmin, vmax = float(np.nanmin(rdm_s[iu])), float(np.nanmax(rdm_s[iu]))
 
     masked = np.ma.masked_array(rdm_s, mask=np.eye(n, dtype=bool))
-    cmap = plt.get_cmap(cmap_name or HEATMAP_CMAP).copy()
+    base = plt.get_cmap(cmap_name or HEATMAP_CMAP)
+    cmap = ListedColormap(base(np.linspace(CMAP_RANGE[0], CMAP_RANGE[1], 256)),
+                          name=f"{base.name}_{CMAP_RANGE[0]:g}-{CMAP_RANGE[1]:g}")
     cmap.set_bad(DIAGONAL_COLOR)
 
     im = ax.imshow(masked, cmap=cmap, vmin=vmin, vmax=vmax,
@@ -403,7 +407,7 @@ def main():
     print(f"Settings: window={WIN_TAG}  " + "  ".join(
         f"{k}={v}" for k, v in PIPELINE_KWARGS.items() if k not in ('window', 'save_plots')))
     print(f"Familiarity map: {FAMILIARITY_OF_GROUP}")
-    print(f"Colormap: {HEATMAP_CMAP}  |  diagonal: {DIAGONAL_COLOR}")
+    print(f"Colormap: {HEATMAP_CMAP} (range {CMAP_RANGE})  |  diagonal: {DIAGONAL_COLOR}")
 
     panels, sorted_data = prepare_panels(write_csv=True)
     fig, limits, family = make_figure(panels)
