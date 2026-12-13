@@ -88,6 +88,16 @@ PANEL_LETTER_SIZE = 10
 PNG_DPI = 300
 SHOW_VARIANCE_IN_AXIS_LABELS = True
 
+# Diagnostic: also save one figure per region drawn the way run_trajectory_by_condition.py
+# draws it (group names, original colours, no equal aspect), to compare with older figures.
+SAVE_CHECK_FIGURES = True
+ORIGINAL_GROUP_COLORS = {          # TrajectoryConfig.group_colors
+    'Stranger Things': '#1f77b4',
+    'Best Frans':      '#d62728',
+    'Instigators':     '#2ca02c',
+    'Zombies':         '#9467bd',
+}
+
 RECOMPUTE = False
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output')
 WIN_TAG = f"0-{int(round(MIN_EPOCH_DURATION * 1000))}ms"
@@ -197,6 +207,31 @@ def print_report(region, d):
         print(f"  {g:<16s}{LABEL_OF_GROUP.get(g, g):<14s}{d['id_counts'][i]:>11d}"
               f"{d['trial_counts'][i]:>8d}{r2:>14.3f}{r6:>14.3f}")
     print("  (|PC|: mean distance from the across-group mean over time; descriptive only)")
+    print("  Start / end position in PC1-PC2 (compare with older figures):")
+    for i, g in enumerate(d['groups']):
+        tr = d['trajs'][i]
+        print(f"    {g:<16s} start=({tr[0, 0]:+.3f}, {tr[0, 1]:+.3f})   end=({tr[-1, 0]:+.3f}, {tr[-1, 1]:+.3f})")
+
+
+def save_check_figure(region, d):
+    """Same drawing as plotting.plot_group_mean_2d_mpl (no plt.show), for comparison only."""
+    fig, ax = plt.subplots(figsize=(9, 7))
+    for i, g in enumerate(d['groups']):
+        tr = d['trajs'][i]
+        c = ORIGINAL_GROUP_COLORS.get(g, 'gray')
+        ax.plot(tr[:, 0], tr[:, 1], color=c, linewidth=2.5, label=str(g))
+        ax.scatter(tr[0, 0], tr[0, 1], color=c, s=100, marker='o', edgecolors='black')
+        ax.scatter(tr[-1, 0], tr[-1, 1], color=c, s=100, marker='s', edgecolors='black')
+    ax.set_xlabel(f"PC1 ({d['var'][0]:.1%})")
+    ax.set_ylabel(f"PC2 ({d['var'][1]:.1%})")
+    ax.set_title(f"CHECK (original style) [{region}]  {d['n_neurons']} neurons, "
+                 f"{d['n_sessions_kept']} sessions")
+    ax.legend()
+    fig.tight_layout()
+    path = os.path.join(OUTPUT_DIR, f"check_original_style_{region}.png")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"Saved check figure: {path}")
 
 
 # ──────────────────────────────────────────────────────────
@@ -294,6 +329,12 @@ def main():
     results = {r: load_or_compute(r) for r in REGIONS}
     for r, d in results.items():
         print_report(r, d)
+    print(f"\nData path: {_make_cfg(REGIONS[0]).data_path}")
+
+    if SAVE_CHECK_FIGURES:       # drawn before publication styling changes rcParams
+        print()
+        for r, d in results.items():
+            save_check_figure(r, d)
 
     fig, family = make_figure(results)
     base = os.path.join(OUTPUT_DIR, f"trajectories_{'_'.join(REGIONS)}_{ANALYSIS}_{WIN_TAG}")
