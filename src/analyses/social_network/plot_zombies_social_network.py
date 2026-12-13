@@ -64,6 +64,7 @@ GROUP = 'Zombies'
 
 WEIGHTING = 'count'          # 'count' | 'rate'
 TOP_FRACTION = 0.50          # draw the strongest 50% of pairs in each panel
+SHOW_PANEL_TITLES = False    # panel titles off; panel letters (a, b) stay
 
 PSEUDONYM = {
     '7124': 'Z0',    # alpha male
@@ -281,7 +282,8 @@ def draw_panel(ax, G, pos, colors, node_info, kind, title, letter, key_label):
         ax.text(*pos[n], n, ha='center', va='center', fontsize=LABEL_SIZE, fontweight='bold',
                 color='white' if lum < 0.55 else 'black', zorder=5)
 
-    ax.set_title(title, fontsize=TITLE_SIZE, pad=4)
+    if SHOW_PANEL_TITLES:
+        ax.set_title(title, fontsize=TITLE_SIZE, pad=4)
     ax.text(-0.02, 1.02, letter, transform=ax.transAxes, fontsize=PANEL_LETTER_SIZE,
             fontweight='bold', ha='left', va='bottom')
     ax.set_axis_off()
@@ -335,7 +337,8 @@ def make_figure(nets, pos, node_info):
         s.set_linewidth(0.4)
     cax.set_title('Dominance rank', fontsize=FONT_SIZE, pad=2)
 
-    fig.subplots_adjust(left=0.03, right=0.97, bottom=0.20, top=0.90, wspace=0.12)
+    fig.subplots_adjust(left=0.03, right=0.97, bottom=0.20,
+                        top=0.90 if SHOW_PANEL_TITLES else 0.94, wspace=0.12)
     return fig, family
 
 
