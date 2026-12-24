@@ -108,49 +108,34 @@ def generate_feature_matrix_from_edge_list(edge_list, monkey_group):
     return feature_df
 
 
+# Raw file, the sheet holding every video day, members, suffix of the frequency files
+SOCIAL_DATA_SOURCES = {
+    'zombies': ('ZombiesFinalRawData.xlsx', 'COMBINED', Zombies, ''),
+    'bestfrans': ('BestFransFinalRawData.xlsx', 'Final', BestFrans, '_updated'),
+    'instigators': ('Instigators_Social_Data_20260804.xlsx', 'Raw Data Fixed', Instigators, ''),
+}
+BEHAVIOR_CATEGORIES = {'agonism': Agonistic, 'submission': Submissive, 'affiliation': Affiliative}
+
+
+def save_behavior_tables(group):
+    """Write the feature matrix (total events, actor x receiver) and the count per specific behavior."""
+    file_name, sheet_name, members, suffix = SOCIAL_DATA_SOURCES[group]
+    monkeys = [member.value for name, member in members.__members__.items() if name != 'RANK']
+    reader = SocialDataReader(file_name=f'{group}_social_data/{file_name}', sheet_name=sheet_name)
+    folder = reader.file_path.parent
+    for category, behaviors in BEHAVIOR_CATEGORIES.items():
+        interactions = extract_specific_social_behavior(reader.social_data, list(behaviors))
+        frequency = interactions.groupby(['Behavior', 'Focal Name', 'Social Modifier']).size().reset_index(name='Count')
+        frequency.columns = ['Behavior', 'Actor', 'Receiver', 'Count']
+        frequency.to_excel(folder / f'{group}_frequency_of_specific_behavior_{category}{suffix}.xlsx')
+        edge_list = generate_edge_list_from_extracted_interactions(interactions)
+        generate_feature_matrix_from_edge_list(edge_list, monkeys).to_excel(
+            folder / f'{group}_feature_df_{category}.xlsx', index=False)
+
+
 if __name__ == '__main__':
-    zombies = [member.value for name, member in Zombies.__members__.items()]
-    bestfrans = [member.value for name, member in BestFrans.__members__.items()]
-    instigators = [member.value for name, member in Instigators.__members__.items()]
-    del instigators[-1]
-    del bestfrans[-1]
-    del zombies[-1]
-    social_data_reader = SocialDataReader(file_name="instigators_social_data/Instigators_Social_Data_20260804.xlsx")
-    social_data = social_data_reader.social_data
-
-    # Agonistic
-    agonistic_behaviors = list(Agonistic)
-    agon = extract_specific_social_behavior(social_data, agonistic_behaviors)
-    # Counting specific social_data and saving the data table as excel
-    agon_behavior_specific_count = agon.groupby('Behavior').apply(lambda x: x.groupby(['Focal Name', 'Social Modifier']).size()).reset_index(name='Count')
-    agon_behavior_specific_count.columns = ['Behavior', 'Actor', 'Receiver', 'Count']
-    agon_behavior_specific_count.to_excel('instigators_frequency_of_specific_behavior_agonism.xlsx')
-    edge_list_agon = generate_edge_list_from_extracted_interactions(agon)
-    agonistic_feature_df = generate_feature_matrix_from_edge_list(edge_list_agon, instigators)
-    agonistic_feature_df.to_excel('instigators_feature_df_agonism.xlsx', index=False)
-
-    # Submissive
-    submissive_behaviors = list(Submissive)
-    sub = extract_specific_social_behavior(social_data, submissive_behaviors)
-    # Counting specific social_data and saving the data table as excel
-    sub_behavior_specific_count = sub.groupby('Behavior').apply(lambda x: x.groupby(['Focal Name', 'Social Modifier']).size()).reset_index(name='Count')
-    sub_behavior_specific_count.columns = ['Behavior', 'Actor', 'Receiver', 'Count']
-    sub_behavior_specific_count.to_excel('instigators_frequency_of_specific_behavior_submission.xlsx')
-    edge_list_sub = generate_edge_list_from_extracted_interactions(sub)
-    submissive_feature_df = generate_feature_matrix_from_edge_list(edge_list_sub, instigators)
-    submissive_feature_df.to_excel('instigators_feature_df_submission.xlsx', index=False)
-    #
-    # Affiliative
-    affiliative_behaviors = list(Affiliative)
-    aff = extract_specific_social_behavior(social_data, affiliative_behaviors)
-    # Counting specific social_data and saving the data table as excel
-    aff_behavior_specific_count = aff.groupby('Behavior').apply(lambda x: x.groupby(['Focal Name', 'Social Modifier']).size()).reset_index(name='Count')
-    aff_behavior_specific_count.columns = ['Behavior', 'Actor', 'Receiver', 'Count']
-    aff_behavior_specific_count.to_excel('instigators_frequency_of_specific_behavior_affiliation.xlsx')
-    edge_list_aff = generate_edge_list_from_extracted_interactions(aff)
-    affiliative_feature_df = generate_feature_matrix_from_edge_list(edge_list_aff, instigators)
-    affiliative_feature_df.to_excel('instigators_feature_df_affiliation.xlsx', index=False)
-
+    for group_name in SOCIAL_DATA_SOURCES:
+        save_behavior_tables(group_name)
 
     '''
     # Get genealogy matrix

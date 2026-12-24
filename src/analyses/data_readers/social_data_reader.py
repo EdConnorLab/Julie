@@ -22,17 +22,17 @@ def extract_monkey_ids(names):
 
 class SocialDataReader(ExcelDataReader):
 
-    def __init__(self, file_name):
+    def __init__(self, file_name, sheet_name=None):
+        """sheet_name: sheet to read; the last sheet in the file if not given."""
         super().__init__(subfolder='social_data', file_name=file_name)
+        self.sheet_name = sheet_name
         self.raw_social_data = self.get_raw_social_data()
         self.social_data = self.clean_raw_social_data()
 
     def get_raw_social_data(self):
         if self.xl is None:
             raise ValueError("Excel file not loaded.")
-        # Get the last sheet in the Excel file
-        sheet_names = self.xl.sheet_names
-        raw_social_data = self.xl.parse(sheet_names[-1])
+        raw_social_data = self.xl.parse(self.sheet_name or self.xl.sheet_names[-1])
         return raw_social_data
 
     def clean_raw_social_data(self):
