@@ -1,4 +1,23 @@
+import re
+
 from analyses.data_readers.excel_data_reader import ExcelDataReader
+
+
+def extract_monkey_ids(names):
+    """Reduce each comma-separated name to its id, keeping every monkey listed.
+
+    The id may be inside or outside the parentheses: 'Cortana (81G),72X' -> '81G,72X',
+    '35Y,70G (Siri)' -> '35Y,70G'. The id is the part that contains a digit.
+    """
+    ids = []
+    for name in str(names).split(','):
+        name = name.strip()
+        match = re.fullmatch(r'(.*?)\s*\((.*?)\)', name)
+        if match:
+            outside, inside = match.groups()
+            name = outside if re.search(r'\d', outside) and not re.search(r'\d', inside) else inside
+        ids.append(name)
+    return ','.join(ids)
 
 
 class SocialDataReader(ExcelDataReader):
@@ -34,17 +53,9 @@ class SocialDataReader(ExcelDataReader):
 
         self.social_data = self.raw_social_data[
             ['Observer', 'Focal Name', 'Behavior', 'Social Modifier', 'Space Use', 'VideoDate', 'Time']].copy()
-        # Remove parentheses and extract monkey ids
-        self.social_data['Social Modifier'] = self.social_data['Social Modifier'].str.replace(r'^.*?\((.*?)\).*|^(.+)$',
-                                                                                              lambda m: m.group(
-                                                                                                  1) if m.group(
-                                                                                                  1) is not None else m.group(
-                                                                                                  2),
-                                                                                              regex=True)
-        self.social_data['Focal Name'] = self.social_data['Focal Name'].str.replace(r'^.*?\((.*?)\).*|^(.+)$',
-                                                                                    lambda m: m.group(1) if m.group(
-                                                                                        1) is not None else m.group(2),
-                                                                                    regex=True)
+        # Replace names such as 'Bixby (67G)' or '70G (Siri)' with the monkey id
+        for column in ('Social Modifier', 'Focal Name'):
+            self.social_data[column] = self.social_data[column].map(extract_monkey_ids, na_action='ignore')
 
         if 'Behavior Abbrev' not in self.social_data.columns:
             self.social_data['Behavior Abbrev'] = self.social_data['Behavior'].str[:4].str.replace(' ', '')

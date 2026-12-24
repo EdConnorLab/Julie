@@ -10,27 +10,23 @@ from enums.behaviors import IndividualBehaviors as Individual
 from enums.behaviors import SubmissiveBehaviors as Submissive
 
 
+def normalize_behavior(name):
+    return name.strip().lower().replace('-', ' ')
+
+
 def extract_specific_social_behavior(social_data, social_behavior):
-    if isinstance(social_behavior, (Agonistic or Submissive or Affiliative or Individual)):
-        specific_behavior = social_data[social_data['Behavior'].str.contains(social_behavior.value, case=False)]
-        specific_behavior = specific_behavior[['Focal Name', 'Social Modifier', 'Behavior', 'Behavior Abbrev']]
-        subset = specific_behavior.dropna(subset=['Social Modifier'])  # remove all nan
-        subset = expand_rows_on_comma(subset)
-        subset_df = pd.DataFrame(subset)
-    elif isinstance(social_behavior, list):
-        specific_behavior = pd.DataFrame()
-        for beh in social_behavior:
-            temp = social_data[social_data['Behavior'].str.contains(beh.value, case=False)]
-            extracted_behavior = temp[['Focal Name', 'Social Modifier', 'Behavior', 'Behavior Abbrev']]
-            specific_behavior = pd.concat([specific_behavior, extracted_behavior])
-            # print("Length of specific behavior updated to")
-            # print(specific_behavior.shape[0])
-        subset = specific_behavior.dropna(subset=['Social Modifier'])  # remove all nan
-        subset = expand_rows_on_comma(subset)
-        subset_df = pd.DataFrame(subset)
-    else:
+    """Rows with a partner whose behavior is one of social_behavior (one enum member or a list of them).
+
+    Names are compared in full: a substring match on 'contact' would also return 'Non-contact aggression'.
+    """
+    behaviors = social_behavior if isinstance(social_behavior, list) else [social_behavior]
+    if not behaviors or not all(isinstance(b, (Agonistic, Submissive, Affiliative, Individual)) for b in behaviors):
         raise ValueError('Invalid social behavior')
-    return subset_df
+    wanted = {normalize_behavior(b.value) for b in behaviors}
+    specific_behavior = social_data[social_data['Behavior'].map(normalize_behavior).isin(wanted)]
+    specific_behavior = specific_behavior[['Focal Name', 'Social Modifier', 'Behavior', 'Behavior Abbrev']]
+    subset = specific_behavior.dropna(subset=['Social Modifier'])  # remove all nan
+    return pd.DataFrame(expand_rows_on_comma(subset), columns=specific_behavior.columns)
 
 
 def expand_rows_on_comma(df):
