@@ -134,6 +134,17 @@ def find_all_corresponding_values_falling_within_index_ranges(index_ranges, valu
     return all_corresponding_values
 
 
+def bin_ranges_to_time_windows(index_ranges, bin_size, max_time=3.50):
+    """
+    Converts inclusive (first bin, last bin) ranges to (start, end) in seconds from picture onset.
+    Bin i covers [i * bin_size, (i + 1) * bin_size), so a window runs from the start of its
+    first bin to the end of its last bin. Windows ending at or after max_time are dropped.
+    """
+    bin_ends = np.round(np.arange(bin_size, max_time, bin_size), 4)
+    bin_starts = np.round(bin_ends - bin_size, 4)
+    return [(bin_starts[first], bin_ends[last]) for first, last in index_ranges if last < len(bin_ends)]
+
+
 def z_score(data):
     if np.std(data) == 0:
         return np.zeros(len(data))
@@ -153,8 +164,6 @@ def detect_response_windows_for_session(
 ) -> pd.DataFrame:
     results = []
 
-    rounded_time = np.round(np.arange(bin_size, 3.50, bin_size), 2)
-
     timebin_spikecount_list = compute_timebinned_spikecount_per_neuron(
         date,
         round_no,
@@ -171,35 +180,36 @@ def detect_response_windows_for_session(
         change_points = threshold_and_fill_gap(normalized_data, threshold)
         windows = extract_consecutive_ranges(change_points)
         filtered_windows = remove_consecutive_tuples(windows)
-        time_windows = find_corresponding_values_for_index_ranges(filtered_windows, rounded_time)
+        time_windows = bin_ranges_to_time_windows(filtered_windows, bin_size)
 
         for start_time, end_time in time_windows:
             results.append({
                 "NeuronID": neuron,
-                "WindowStart_ms": int(start_time * 1000),
-                "WindowEnd_ms": int(end_time * 1000),
+                "WindowStart_ms": int(round(start_time * 1000)),
+                "WindowEnd_ms": int(round(end_time * 1000)),
                 "Date": date,
                 "Round No.": int(round_no)
             })
 
         if plot:
+            bin_centers = (np.arange(len(data)) + 0.5) * bin_size
             y_values_at_change_points = [data[i] for i in change_points]
-            t_values_at_change_points = [rounded_time[i] for i in change_points]
+            t_values_at_change_points = [bin_centers[i] for i in change_points]
 
             plt.figure(figsize=(12, 6))
             overall_max_for_simple_thresholding = np.maximum.reduce([normalized_data, data])
 
             if normalized_data is not None:
-                plt.plot(rounded_time[:len(normalized_data)], normalized_data, label='Normalized Data')
-                for start, end in filtered_windows:
-                    plt.fill_betweenx([0, max(overall_max_for_simple_thresholding)], rounded_time[start],
-                                      rounded_time[end], color='red', alpha=0.4)
+                plt.plot(bin_centers, normalized_data, label='Normalized Data')
+                for start, end in time_windows:
+                    plt.fill_betweenx([0, max(overall_max_for_simple_thresholding)], start,
+                                      end, color='red', alpha=0.4)
 
             if data is not None:
-                plt.plot(rounded_time[:len(data)], data, label='Data')
-                for start, end in filtered_windows:
-                    plt.fill_betweenx([0, max(overall_max_for_simple_thresholding)], rounded_time[start],
-                                      rounded_time[end], color='red', alpha=0.4)
+                plt.plot(bin_centers, data, label='Data')
+                for start, end in time_windows:
+                    plt.fill_betweenx([0, max(overall_max_for_simple_thresholding)], start,
+                                      end, color='red', alpha=0.4)
                 plt.scatter(t_values_at_change_points, y_values_at_change_points, color='red', zorder=5)
 
             plt.axhline(y=threshold, color='green', linestyle='--', label='Threshold')
